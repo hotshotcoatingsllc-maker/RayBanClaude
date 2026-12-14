@@ -115,7 +115,8 @@ final class RayBanManager: NSObject, ObservableObject, FrameSource {
     private let streamConfig = StreamConfiguration(videoCodec: .hvc1, resolution: .medium, frameRate: 15)
     /// As in Meta's BirdSpotter example: touchpad and both buttons. The capture button alone
     /// reported “active” there but delivered nothing. “Back” belongs to the app – otherwise it ends the session.
-    private let inputsConfig = InputsConfiguration(sources: [.captouch, .captureButton, .actionButton], consumeBack: true)
+    // Only the action button (back button) is ours. Camera button and touchpad stay Meta's (photo, video, volume).
+    private let inputsConfig = InputsConfiguration(sources: [.actionButton], consumeBack: false)
     /// Meta: at least a 2 s pause between two sessions, otherwise the glasses can hang
     private let sessionGap: TimeInterval = 2
     private var lastTeardown: Date = .distantPast
@@ -884,18 +885,12 @@ final class RayBanManager: NSObject, ObservableObject, FrameSource {
     private func handle(inputEvent event: InputEvent) {
         print("[Glasses] Gesture: \(event)")
         switch event {
-        case .select:
-            // Double tap on the touchpad (single tap and hold stay with the system)
-            onGesture?(.listen)
-        case .capture(let pressType, _, _):
-            // Short press only – hold and double press stay unused
-            guard pressType == .shortPress else { return }
-            onGesture?(.photo)
         case .button:
-            // Action button (Oakley Meta Vanguard) like double tap
+            // Action button (back button): one press = chime + Claude listens. Photos only when asked by voice.
             onGesture?(.listen)
-        case .back:
-            onGesture?(.cancel)
+        case .select, .capture, .back:
+            // Touchpad and camera button belong to Meta (photo / video) – not used by this app
+            break
         case .nav, .drag:
             // Swipe (otherwise the glasses' volume) – deliberately no action
             break

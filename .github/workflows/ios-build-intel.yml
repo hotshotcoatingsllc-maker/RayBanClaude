@@ -1,6 +1,6 @@
 # Builds the iPhone app in the cloud (free for public repos) – no Mac of your own needed.
 # Result: RayBanClaude.ipa (unsigned) → install on Windows with Sideloadly + a free Apple ID.
-name: Build iOS app (macOS 15)
+name: Build iOS app (Intel, newest Xcode)
 
 on:
   push:
@@ -22,17 +22,20 @@ concurrency:
 jobs:
   build:
     name: Build IPA
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Select Xcode (Swift 6.3+ for the Meta DAT SDK 1.x)
+      - name: List installed Xcodes
+        run: ls -d /Applications/Xcode* || true
+
+      - name: Select Xcode (newest installed, incl. beta/RC; Meta DAT SDK 1.x needs Swift 6.3+)
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
-          xcode-version: latest-stable
+          xcode-version: latest
 
       - name: Show Xcode version
         run: xcodebuild -version && swift --version && ls /Applications | grep -i xcode

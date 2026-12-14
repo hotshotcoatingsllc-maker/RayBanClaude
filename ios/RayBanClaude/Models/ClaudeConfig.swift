@@ -37,22 +37,22 @@ struct ClaudeConfig: Codable, Equatable {
     /// Automatically listen again after Claude's reply (hands-free with the glasses)
     var autoListen: Bool = true
     /// Wake word "Hey Claude" / "Claudi" – the app waits hands-free for you
-    var wakeWordEnabled: Bool = true
+    var wakeWordEnabled: Bool = false  // off: "Hey Meta, start Claude" + buttons instead (saves battery)
     /// No PC: model for the direct Claude API
     var directModel: String = DirectClaudeClient.defaultModel
     /// PC unreachable → automatically ask directly (only with an API key)
-    var directFallback: Bool = true
+    var directFallback: Bool = false
     /// Web search in direct mode (weather, opening hours …; costs extra per search)
     var webSearchEnabled: Bool = true
     /// Memory: Claude remembers what you tell it about yourself (stored only on this iPhone)
     var memoryEnabled: Bool = true
     /// Pocket mode: listen for "Hey Claude" even when the iPhone is locked (like Meta AI)
-    var listenWhenLocked: Bool = true
+    var listenWhenLocked: Bool = false
     /// Don't auto-lock the display while the app is open (uses more battery)
     var keepScreenOn: Bool = false
     /// Glasses gestures: double tap = listen, capture button = "What do you see?" (keeps the session open).
     /// Off by default – experimental until tested on real glasses.
-    var glassesGestures: Bool = false
+    var glassesGestures: Bool = true
 
     // Secrets are stored in the Keychain, not in UserDefaults
     var channelToken: String = ""

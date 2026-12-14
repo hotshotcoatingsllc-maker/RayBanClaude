@@ -19,8 +19,8 @@ import type { CallToolResult, Notification } from '@modelcontextprotocol/sdk/typ
 import {
   chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync,
 } from 'fs'
-import { platform } from 'os'
-import { basename, extname, join } from 'path'
+import { homedir, platform } from 'os'
+import { basename, extname, join, resolve, sep } from 'path'
 import { randomBytes, timingSafeEqual } from 'crypto'
 import type { Server as BunServer, ServerWebSocket } from 'bun'
 import { renderSVG } from 'uqr'
@@ -365,12 +365,15 @@ function stageAttachments(paths: unknown): readonly Attachment[] {
     .map(p => {
       const ext = extname(p).toLowerCase()
       if (!ATTACH_EXT.has(ext)) throw new Error(`File type ${ext || '(no extension)'} is not allowed as an attachment`)
-      const st = statSync(p)
+      const real = resolve(p)
+      const allowed = [resolve(STATE_DIR), resolve(process.env.RAYBANCLAUDE_SHARE_DIR || join(homedir(), 'AgencyMAX', 'projects'))]
+      if (!allowed.some(d => real.toLowerCase().startsWith(d.toLowerCase() + sep))) throw new Error(`${basename(p)} is outside the folders allowed for attachments`)
+      const st = statSync(real)
       if (!st.isFile()) throw new Error(`${basename(p)} is not a file`)
       if (st.size > C.MAX_ATTACHMENT_BYTES) throw new Error(`${basename(p)} is larger than ${C.MAX_ATTACHMENT_MB} MB`)
       mkdirSync(OUTBOX_DIR, { recursive: true })
       const name = `${Date.now()}-${randomBytes(C.RANDOM_SUFFIX_BYTES).toString('hex')}${ext}`
-      copyFileSync(p, join(OUTBOX_DIR, name))
+      copyFileSync(real, join(OUTBOX_DIR, name))
       return { name: basename(p), url: `/files/${name}` }
     })
 }

@@ -72,6 +72,10 @@ final class RayBanManager: NSObject, ObservableObject, FrameSource {
     private let streamTokens = ListenerTokenBag()
     private let inputsTokens = ListenerTokenBag()
     private let deviceTokens = ListenerTokenBag()
+    /// "Hey Meta, start Claude" (experimental voice invocations, DAT 1.x)
+    private var voiceStream: VoiceInvocationsStream?
+    private let voiceTokens = ListenerTokenBag()
+    private var voiceStarting = false
     private var registrationTask: Task<Void, Never>?
     /// Camera start for a photo
     private var startTask: Task<Void, Never>?
@@ -182,6 +186,7 @@ final class RayBanManager: NSObject, ObservableObject, FrameSource {
         case .registered:
             isRegistered = true
             registrationLabel = "Registered"
+            startVoiceInvocations()
         case .registering:
             isRegistered = false
             registrationLabel = "Registering …"
@@ -899,6 +904,43 @@ final class RayBanManager: NSObject, ObservableObject, FrameSource {
         }
     }
 
+    // MARK: - "Hey Meta, start Claude"
+
+    /// Listen for Meta's voice launch. The glasses' own wake-word chip hears "Hey Meta", so this
+    /// costs no extra battery. Every invocation is answered once, then the app starts listening.
+    func startVoiceInvocations() {
+        guard voiceStream == nil, !voiceStarting, WearablesSupport.isConfigured else { return }
+        voiceStarting = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.voiceStarting = false }
+            guard let identifier = await self.pairedDeviceIdentifier() else {
+                print("[Voice] No paired glasses yet")
+                return
+            }
+            do {
+                let stream = try VoiceInvocationsStream(wearables: Wearables.shared)
+                stream.invocationsPublisher.listen { [weak self] invocation in
+                    guard let launchApp = invocation as? LaunchApp else { return }
+                    Task { @MainActor [weak self] in
+                        _ = await launchApp.responseHandle.sendSuccess(actionOutput: nil)
+                        print("[Voice] Hey Meta launch received")
+                        self?.onGesture?(.listen)
+                    }
+                }.store(in: self.voiceTokens)
+                stream.errorPublisher.listen { error in
+                    print("[Voice] Error: \(error.description)")
+                }.store(in: self.voiceTokens)
+                try stream.start(deviceIdentifier: identifier)
+                self.voiceStream = stream
+                print("[Voice] Listening for Hey Meta invocations")
+            } catch {
+                self.voiceTokens.clear()
+                print("[Voice] Could not start: \(error)")
+            }
+        }
+    }
+
     // MARK: - Device state (name, battery, temples)
 
     private func observeDevice(_ device: Device?) {
@@ -931,6 +973,7 @@ final class RayBanManager: NSObject, ObservableObject, FrameSource {
         }
         // The camera restarts at the next photo anyway – only the session for gestures comes back
         if returned { ensureGestureSession(resetRetries: true) }
+        if state.linkState == .connected && voiceStream == nil { startVoiceInvocations() }
     }
 
     static func modelName(_ type: DeviceType) -> String {

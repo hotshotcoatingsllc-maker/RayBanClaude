@@ -14,7 +14,7 @@ configFiles:
 packages:
   meta-wearables-dat-ios:
     url: https://github.com/facebook/meta-wearables-dat-ios
-    from: "1.0.1"        # officially supports Ray-Ban Meta Gen 1 and Gen 2
+    exactVersion: "1.1.1"   # pinned: voice invocations + Meta Glasses (Adventurer) support
 
 targets:
   RayBanClaude:

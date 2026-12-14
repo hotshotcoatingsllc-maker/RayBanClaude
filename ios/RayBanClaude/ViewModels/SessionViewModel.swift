@@ -241,6 +241,7 @@ final class SessionViewModel: ObservableObject {
                 activateDirect()
             } else if state != .disconnected {
                 speechManager.releaseMicrophone()
+                AudioSessionManager.shared.deactivate() // free the glasses for "Hey Meta"
                 state = .disconnected
             }
         }
@@ -348,6 +349,14 @@ final class SessionViewModel: ObservableObject {
             speechManager.enterStandby()
         } else {
             speechManager.releaseMicrophone() // without the wake word nobody needs the microphone
+            // Close the Bluetooth voice link (HFP) too. While it is open the glasses treat it as a
+            // phone call and refuse "Hey Meta" ("hang up the call first"). Short delay so the
+            // "done" chime can finish; it reopens automatically the next time we listen or speak.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                guard let self, self.state == .idle || self.state == .disconnected,
+                      !self.speechManager.isSpeaking else { return }
+                AudioSessionManager.shared.deactivate()
+            }
         }
         state = isProcessing ? .thinking : restingState
     }

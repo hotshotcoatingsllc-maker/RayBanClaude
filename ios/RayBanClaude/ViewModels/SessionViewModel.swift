@@ -85,7 +85,7 @@ final class SessionViewModel: ObservableObject {
     /// Without a reply from Claude, "Thinking" ends after this time
     private let replyTimeout: UInt64 = 180_000_000_000
     /// After a reply, wait this long for a follow-up, then go back to the wake word
-    private let followUpTimeout: TimeInterval = 8
+    private let followUpTimeout: TimeInterval = 30  // conversation stays open until 30 s of silence
     /// After the double tap, wait this long for the question (as after "Hey Claude")
     private let gestureListenTimeout: TimeInterval = 7
     /// Question for the capture button – `VisionIntent` recognizes from it that a photo is needed
@@ -293,7 +293,7 @@ final class SessionViewModel: ObservableObject {
             // canTalk instead of isConnected – otherwise there was never a follow-up without a PC (direct)
             if self.config.autoListen && self.canTalk {
                 // Wait briefly for a follow-up – with the wake word, return to standby afterwards
-                self.startListening(noSpeechTimeout: self.config.wakeWordEnabled ? self.followUpTimeout : nil)
+                self.startListening(noSpeechTimeout: self.followUpTimeout)
             } else {
                 self.goIdle()
             }

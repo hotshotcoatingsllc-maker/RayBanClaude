@@ -370,8 +370,14 @@ final class SessionViewModel: ObservableObject {
         case .background:
             if !config.listenWhenLocked {
                 speechManager.releaseMicrophone()
-                // End the glasses session cleanly before the app is suspended – otherwise the glasses can get stuck
-                rayBanManager.releaseCamera()
+                if config.buttonWakeWhenLocked && config.glassesGestures {
+                    // Button wake: keep only the glasses link (Bluetooth) so a press can wake the app.
+                    // No microphone and no Bluetooth "call" in between: low battery, "Hey Meta" stays free.
+                    AudioSessionManager.shared.deactivate()
+                } else {
+                    // End the glasses session cleanly before the app is suspended – otherwise the glasses can get stuck
+                    rayBanManager.releaseCamera()
+                }
                 if state == .standby || state == .listening { state = .idle }
             }
         case .active:
@@ -548,6 +554,21 @@ final class SessionViewModel: ObservableObject {
     /// capture button → photo and "What do you see?", back → cancel.
     private func handleGlassesGesture(_ gesture: GlassesGesture) {
         guard activeFrameSource == .rayBan else { return }
+        // Woken from the background by the button: the PC link may have dropped while iOS
+        // froze the app. Reconnect first (a few seconds at most), then handle the press.
+        if !canTalk && config.connectionMode.usesPC && gesture != .cancel {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.bridge.connect()
+                for _ in 0..<30 where !self.canTalk { try? await Task.sleep(nanoseconds: 100_000_000) }
+                self.performGlassesGesture(gesture)
+            }
+            return
+        }
+        performGlassesGesture(gesture)
+    }
+
+    private func performGlassesGesture(_ gesture: GlassesGesture) {
         guard canTalk else {
             notice = "Not connected – pair with the PC or set up \"No PC\""
             return

@@ -337,6 +337,7 @@ struct SettingsView: View {
             Toggle("Wake word \"Hey Claude\" / \"Claudi\"", isOn: $viewModel.config.wakeWordEnabled)
             Toggle("Keep listening briefly after the answer", isOn: $viewModel.config.autoListen)
             Toggle("Keep listening when the iPhone is locked", isOn: $viewModel.config.listenWhenLocked)
+            Toggle("Glasses button wakes Claude when locked (low battery)", isOn: $viewModel.config.buttonWakeWhenLocked)
             Toggle("Keep display on while the app is open", isOn: $viewModel.config.keepScreenOn)
 
             if viewModel.config.connectionMode != .channel {

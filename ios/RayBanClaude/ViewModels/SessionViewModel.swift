@@ -25,7 +25,11 @@ enum Route: Equatable {
 
 @MainActor
 final class SessionViewModel: ObservableObject {
-    @Published private(set) var state: SessionState = .disconnected
+    @Published private(set) var state: SessionState = .disconnected {
+        didSet { stateSounds(from: oldValue, to: state) }
+    }
+    /// Soft "still thinking" tones while Claude works on a longer task
+    private var thinkingTimer: Timer?
     @Published private(set) var transcript: [TranscriptMessage] = []
     @Published private(set) var currentTranscription: String = ""
     @Published private(set) var isConnected: Bool = false
@@ -903,4 +907,29 @@ final class SessionViewModel: ObservableObject {
         gatewayMemorySent = false
         errorMessage = nil
     }
+
+    // MARK: - Audio cues in the glasses
+
+    /// Chime when listening starts, falling tone when the conversation closes,
+    /// and a soft tone every 5 s while Claude is still thinking (after the first 4 s).
+    private func stateSounds(from old: SessionState, to new: SessionState) {
+        guard old != new else { return }
+        if new == .listening { Chime.shared.play(.listen) }
+        if (new == .idle || new == .standby) && (old == .listening || old == .speaking) {
+            Chime.shared.play(.done)
+        }
+        thinkingTimer?.invalidate()
+        thinkingTimer = nil
+        if new == .thinking {
+            let timer = Timer(fire: Date().addingTimeInterval(4), interval: 5, repeats: true) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard self?.state == .thinking else { return }
+                    Chime.shared.play(.thinking)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            thinkingTimer = timer
+        }
+    }
+
 }

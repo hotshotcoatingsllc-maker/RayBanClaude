@@ -62,12 +62,26 @@ enum WakeWord {
 final class Chime {
     static let shared = Chime()
     private var player: AVAudioPlayer?
-    private let wav = Chime.makeWAV()
+    /// Rising two-tone: "I'm listening"
+    private let listenWAV = Chime.makeWAV(tones: [(784, 0.09), (1175, 0.13)], level: 0.45, fadeSeconds: 0.012)
+    /// Falling two-tone: conversation closed
+    private let doneWAV = Chime.makeWAV(tones: [(1175, 0.08), (784, 0.12)], level: 0.30, fadeSeconds: 0.012)
+    /// Soft low hum: still thinking (played every few seconds on long tasks)
+    private let thinkingWAV = Chime.makeWAV(tones: [(392, 0.35), (494, 0.35)], level: 0.18, fadeSeconds: 0.15)
 
-    func play() {
+    enum Kind { case listen, done, thinking }
+
+    func play(_ kind: Kind = .listen) {
+        let wav: Data
+        let volume: Float
+        switch kind {
+        case .listen: wav = listenWAV; volume = 0.7
+        case .done: wav = doneWAV; volume = 0.5
+        case .thinking: wav = thinkingWAV; volume = 0.35
+        }
         do {
             let player = try AVAudioPlayer(data: wav)
-            player.volume = 0.7
+            player.volume = volume
             player.play()
             self.player = player
         } catch {
@@ -75,17 +89,16 @@ final class Chime {
         }
     }
 
-    /// 16-bit mono WAV with two short sine tones (G5, D6) and soft edges
-    private static func makeWAV() -> Data {
+    /// 16-bit mono WAV of short sine tones with soft edges
+    private static func makeWAV(tones: [(frequency: Double, seconds: Double)], level: Double, fadeSeconds: Double) -> Data {
         let sampleRate = 44_100.0
-        let tones: [(frequency: Double, seconds: Double)] = [(784, 0.09), (1175, 0.13)]
         var samples: [Int16] = []
         for tone in tones {
             let count = Int(sampleRate * tone.seconds)
-            let fade = Int(sampleRate * 0.012)
+            let fade = max(1, Int(sampleRate * fadeSeconds))
             for i in 0..<count {
                 let envelope = min(1.0, Double(min(i, count - i)) / Double(fade))
-                let value = sin(2 * .pi * tone.frequency * Double(i) / sampleRate) * envelope * 0.45
+                let value = sin(2 * .pi * tone.frequency * Double(i) / sampleRate) * envelope * level
                 samples.append(Int16(value * Double(Int16.max)))
             }
         }

@@ -342,8 +342,7 @@ final class SpeechManager: NSObject, ObservableObject {
             viaWakeWord = true
             standbyRefreshTimer?.invalidate()
             standbyRefreshTimer = nil
-            Chime.shared.play()
-            onWakeWord?()
+            onWakeWord?()  // chime plays on the .listening state change
             transcribedText = command
             if command.isEmpty {
                 startNoSpeechTimer(wakeCommandTimeout, session: generation)

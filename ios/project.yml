@@ -14,7 +14,7 @@ configFiles:
 packages:
   meta-wearables-dat-ios:
     url: https://github.com/facebook/meta-wearables-dat-ios
-    exactVersion: "1.1.1"   # pinned: voice invocations + Meta Glasses (Adventurer) support
+    exactVersion: "1.0.1"   # pinned: voice invocations + Meta Glasses support; built with Swift 6.3 (1.1.x needs Swift 6.4, not on GitHub Intel Macs)
 
 targets:
   RayBanClaude:
